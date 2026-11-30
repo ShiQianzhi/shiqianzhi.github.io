@@ -1,0 +1,26 @@
+{
+  "name": "shiqianzhi-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && npm run prerender && npm run build:blog",
+    "prerender": "vite build --config scripts/vite.prerender.config.ts && node .prerender/prerender.mjs",
+    "build:blog": "tsx scripts/render-nav.tsx && python3 scripts/build_blog.py --out dist/blog --nav scripts/.generated/blog-nav.json && cp .nojekyll dist/.nojekyll",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

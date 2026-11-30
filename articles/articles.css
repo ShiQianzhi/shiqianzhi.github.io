@@ -214,7 +214,7 @@ a{color:inherit}
   .nav-inner{padding:0 20px;height:58px}
   .brand em{display:none}
   .menu-btn{display:flex}
-  .nav-links{display:none;position:absolute;left:0;right:0;top:58px;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 18px;background:rgba(10,14,22,.98);border-bottom:1px solid rgba(255,255,255,.1)}
+  .nav-links{display:none;position:absolute;left:0;right:0;top:58px;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 18px;background:rgba(10,14,22,.98);border-bottom:1px solid rgba(255,255,255,.1);max-height:calc(100vh - 58px);overflow-y:auto;overscroll-behavior:contain}
   .nav-links.open{display:flex}
   .nav-links > a,.nav-drop > a{padding:11px 12px;font-size:14px;border-radius:10px}
   .drop-panel{position:static;width:auto;opacity:1;visibility:visible;transform:none;background:transparent;border:0;box-shadow:none;padding:0 0 4px 10px}

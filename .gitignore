@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.prerender/
+scripts/.generated/
+.DS_Store
+*.log

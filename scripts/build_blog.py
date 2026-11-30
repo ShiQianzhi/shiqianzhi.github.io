@@ -16,7 +16,9 @@
 
 from __future__ import annotations
 
+import argparse
 import html
+import json
 import os
 import re
 import shutil
@@ -34,6 +36,8 @@ except ImportError:  # pragma: no cover - 仅用于给出友好提示
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 OUT = ROOT / "blog"
+SITE_ROOT = ROOT
+NAV_MAP: dict[str, str] = {}
 SITE_TITLE = "逐梦笔记"
 SYNC_DATE = date.today().isoformat()
 EXCLUDED_FILES = {"AGENTS.md"}
@@ -171,7 +175,7 @@ def url_between(from_out: Path, to_out: Path) -> str:
 
 
 def site_url(from_out: Path, target: str) -> str:
-    rel = os.path.relpath(ROOT / target, (OUT / from_out).parent).replace(os.sep, "/")
+    rel = os.path.relpath(SITE_ROOT / target, (OUT / from_out).parent).replace(os.sep, "/")
     return quote(rel, safe="/")
 
 
@@ -425,9 +429,15 @@ def render_sidebar(root: Folder, current: Post | None, from_out: Path, total: in
 
 
 def site_nav(from_out: Path) -> str:
+    if NAV_MAP:
+        depth = 0 if from_out.parent == Path(".") else len(from_out.parent.parts)
+        generated = NAV_MAP.get(str(depth))
+        if generated:
+            return generated
     home = site_url(from_out, "index.html")
     knowledge = site_url(from_out, "knowledge.html")
     career = site_url(from_out, "career.html")
+    ai = site_url(from_out, "ai.html")
     blog = site_url(from_out, "blog/index.html")
     articles = site_url(from_out, "articles/index.html")
     return f"""
@@ -449,10 +459,19 @@ def site_nav(from_out: Path) -> str:
           <a href="{site_url(from_out, 'knowledge.html')}#finder">问题定位器</a>
         </div>
       </div>
+      <div class="nav-drop">
+        <a href="{ai}">人工智能知识体系 <span class="caret"></span></a>
+        <div class="drop-panel">
+          <a href="{ai}#meta">问题层 · 先定义问题</a>
+          <a href="{ai}#domains">六大核心领域</a>
+          <a href="{ai}#cross">交叉与前沿</a>
+          <a href="{ai}#axes">三条纵向坐标</a>
+          <a href="{ai}#finder">问题定位器</a>
+        </div>
+      </div>
       <a href="{career}">世界职业体系</a>
       <a href="{blog}" class="active">博客</a>
       <a href="{articles}">文章专栏</a>
-      <a class="nav-cta" href="{knowledge}">进入图谱</a>
     </div>
   </div>
 </nav>"""
@@ -466,6 +485,7 @@ def page_shell(
     has_math: bool = False,
 ) -> str:
     css_href = url_between(from_out, Path("blog.css"))
+    nav_css = site_url(from_out, "assets/site-nav.css")
     js_href = url_between(from_out, Path("blog.js"))
     code_css = site_url(from_out, "assets/code-highlight.css")
     scroll_css = site_url(from_out, "assets/scrollbar.css")
@@ -487,6 +507,7 @@ def page_shell(
 <link rel="preconnect" href="https://miaoda.feishu.cn">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
 <link rel="stylesheet" href="{css_href}">
+<link rel="stylesheet" href="{nav_css}">
 <link rel="stylesheet" href="{code_css}">
 <link rel="stylesheet" href="{scroll_css}">{math}
 </head>
@@ -839,7 +860,7 @@ a{color:inherit}
   .nav-inner{padding:0 20px;height:58px}
   .brand em{display:none}
   .menu-btn{display:flex}
-  .nav-links{display:none;position:absolute;left:0;right:0;top:58px;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 18px;background:rgba(10,14,22,.98);border-bottom:1px solid rgba(255,255,255,.1)}
+  .nav-links{display:none;position:absolute;left:0;right:0;top:58px;flex-direction:column;align-items:stretch;gap:2px;padding:10px 16px 18px;background:rgba(10,14,22,.98);border-bottom:1px solid rgba(255,255,255,.1);max-height:calc(100vh - 58px);overflow-y:auto;overscroll-behavior:contain}
   .nav-links.open{display:flex}
   .nav-links > a,.nav-drop > a{padding:11px 12px;font-size:14px;border-radius:10px}
   .drop-panel{position:static;width:auto;opacity:1;visibility:visible;transform:none;background:transparent;border:0;box-shadow:none;padding:0 0 4px 10px}
@@ -937,12 +958,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 def main() -> None:
-    if not DOCS.exists() or not any(DOCS.glob("*.md")):
-        sys.exit("docs/ 为空，请先运行：git submodule update --init --recursive")
+    global OUT, SITE_ROOT, NAV_MAP
 
+    parser = argparse.ArgumentParser(description="把 docs/ 中的 Markdown 生成静态博客")
+    parser.add_argument("--out", default=str(ROOT / "blog"), help="输出目录（默认 blog/）")
+    parser.add_argument("--nav", default=str(ROOT / "scripts/.generated/blog-nav.json"), help="共享导航 HTML JSON")
+    args = parser.parse_args()
+
+    OUT = Path(args.out).resolve()
+    SITE_ROOT = OUT.parent
+
+    if OUT == ROOT or OUT == DOCS or DOCS in OUT.parents:
+        sys.exit("输出目录不能是项目根目录或位于 docs/ 内")
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
+
+    nav_path = Path(args.nav)
+    if nav_path.exists():
+        NAV_MAP = json.loads(nav_path.read_text(encoding="utf-8"))
+    else:
+        print(f"! 未找到共享导航 {nav_path}，使用内置导航模板")
+
+    if not DOCS.exists() or not any(DOCS.glob("*.md")):
+        sys.exit("docs/ 为空，请先运行：git submodule update --init --recursive")
 
     print("→ 读取 Markdown …")
     posts, by_src, intro_html = collect_posts()
@@ -967,9 +1006,13 @@ def main() -> None:
 
     (OUT / "index.html").write_text(render_home(root, ordered, intro_html, total), encoding="utf-8")
 
+    try:
+        shown = OUT.relative_to(ROOT)
+    except ValueError:
+        shown = OUT
     print(
         f"✓ 完成：{len(posts)} 个页面（{total} 篇笔记 + {len(posts) - total} 个目录概览），"
-        f"{len(root.children)} 个一级目录，{images} 张图片 → blog/"
+        f"{len(root.children)} 个一级目录，{images} 张图片 → {shown}/"
     )
 
 
